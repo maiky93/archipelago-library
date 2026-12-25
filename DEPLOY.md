@@ -80,6 +80,27 @@ From now on, updating the live site works like this:
 
 **Pinning or rolling back:** set `IMAGE_TAG` in `.env` to a release tag (e.g. `0.2.0`, created by pushing a git tag `v0.2.0`) or a commit tag (`sha-abc1234`), then run `./update.sh`.
 
+## 5. Optional: Portainer (manage containers from a web page)
+
+Install it once (paste in a terminal):
+
+```bash
+docker volume create portainer_data
+docker run -d --name portainer --restart=always -p 9443:9443 \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v portainer_data:/data \
+  portainer/portainer-ce:lts
+```
+
+Then open `https://localhost:9443`, accept the certificate warning, and create the admin user **within 5 minutes**. If you miss that window, run `docker restart portainer` and try again. Next, choose **Get Started**, then **local**, then **Containers**.
+
+- **Start, stop or restart:** tick the `archipelago-library` container and use the buttons at the top.
+- **Logs:** click the container, then **Logs**.
+- **Update without the terminal:** click the container, then **Recreate**, turn on **Re-pull image**, then **Recreate**.
+
+> [!WARNING]
+> Never expose Portainer (port 9443) through the Cloudflare tunnel. It has full control over the machine. Only use it on your home network.
+
 ## Local development (Windows/PC)
 
 ```bash
