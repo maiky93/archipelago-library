@@ -1,0 +1,13 @@
+node_modules/
+build/
+dist/
+dist-server/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+# Runtime state (lives in the Docker volume / CasaOS AppData folder)
+data/
+ap-data/

@@ -1,0 +1,6 @@
+{
+  "name": "Archipelago Library",
+  "description": "A Steam-inspired game library for browsing, filtering, and organizing unofficial Archipelago multiworld randomizer worlds live from the community spreadsheet.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,6 @@
+# Normalize line endings so files built into Linux containers always use LF
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.webp binary

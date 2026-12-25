@@ -1,0 +1,6 @@
+{
+  "summary":  "Complete analysis and implementation plan for the Archipelago Unofficial Games Library — a Steam-inspired dark launcher web app that fetches the live community Google Sheet, enriches cover art and metadata via an IGDB server proxy with smart key-less fallbacks, supports resizable Grid and List views, multi-faceted filtering (Stability, PR Status, AI Disclosure, 18+/After Dark), slide-over APWorld/Discord detail drawer, and personal favorites, played tracking, and custom collections.",
+  "updatedAt":  "2026-12-25T06:08:28.995588929Z",
+  "requestFeedback":  true,
+  "userFacing":  true
+}
