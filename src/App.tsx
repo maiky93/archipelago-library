@@ -115,13 +115,16 @@ export default function App() {
           label: `Saved ${new Date().toISOString().slice(0, 10)}`,
         }),
       });
-      if (!res.ok) throw new Error('Could not save snapshot.');
+      if (!res.ok) {
+        const payload = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(payload.error || 'Could not save snapshot.');
+      }
       const data = (await res.json()) as CatalogResponse;
       setCatalog(data);
       setIgdbConfigured(Boolean(data.igdbConfigured));
       showToast(`Saved snapshot of ${data.games.length} games.`);
-    } catch {
-      showToast('Failed to save snapshot.');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to save snapshot.');
     } finally {
       setSavingSnapshot(false);
     }

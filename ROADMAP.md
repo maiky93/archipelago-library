@@ -8,12 +8,13 @@ This document captures the current project setup and planned additions for runni
 
 Already implemented and working:
 
-- **Full-stack Node + React app** (`server.ts` + Vite SPA, React 19, Tailwind v4, TypeScript).
+- **Full-stack Node + React app** (`server/` modules + Vite SPA, React 19, Tailwind v4, TypeScript).
 - **Live Google Sheets ingestion** (`GET /api/catalog`) combining CSV export (accurate row values & `18+ / Unrated` flags) with all `<tbody>` sections of `htmlview` (extracting clickable download, setup guide, and Discord thread links across 900+ worlds).
 - **Server-side snapshot history** (`POST /api/catalog/snapshot`, stored in `data/catalog-history.json`) with baseline tracking, field-level change detection, `Newly Added` / `Updated` filters, and `Recently Added` / `Recently Updated` sorts.
 - **Cover art & metadata proxy** (`POST /api/metadata`) using **IGDB v4** (Twitch Client Credentials, throttled to ≤ 4 req/s) with key-less **Steam Store Search** fallback and styled typographic poster fallbacks. Metadata JSON cached in `data/metadata-cache.json`.
 - **Steam-inspired Library UI**: collapsible filter sidebar, resizable **Grid / List** views with continuous size slider, slide-over detail drawer, 18+ / After Dark toggle (hidden by default), **Collections** manager with JSON backup import/export, **Guide & FAQ**, and a multi-tab **YAML Editor** with real-time validation and two-way Player Inspector.
-- **Docker deployment** *(partially)*: `.dockerignore` and `docker-compose.yml` mounting persistent volume `archipelago_data:/app/data` exist, but **the `Dockerfile` is missing** and `npm start` relies on dev-only `tsx` (to be fixed in Phase 0 of the implementation plan).
+- **Docker deployment**: multi-stage `Dockerfile` (Node 24 slim, drops to `PUID:PGID`), GitHub Actions publishing `ghcr.io/maiky93/archipelago-library` (amd64 + arm64) on every push to `main`, production compose in `deploy/` (with optional `cloudflared` tunnel service) and `deploy/update.sh` for one-command updates. See `DEPLOY.md`.
+- **Modular server** in `server/` (catalog, metadata, routes, storage with atomic writes), bundled with esbuild to `dist-server/server.mjs`.
 
 ---
 
@@ -26,7 +27,7 @@ Already implemented and working:
 - **Storage location:** Store downloaded images inside `data/covers/` (already inside the persisted Docker volume `/app/data`).
   - Example naming: `data/covers/<game-id>-cover.jpg`, `data/covers/<game-id>-thumb.jpg`, and optional `data/covers/<game-id>-banner.jpg`.
   - Use strict `path.basename` + `path.resolve` boundary checks (`resolved.startsWith(COVERS_DIR + path.sep)`) whenever writing or serving files.
-- **Backend changes (`server.ts`):**
+- **Backend changes (`server/metadata/`):**
   - When `resolveMetadata` finds a `coverUrl` (IGDB or Steam), download it server-side (validate `https:` and allowlisted hosts `images.igdb.com` / `cdn.cloudflare.steamstatic.com`, enforce a max byte limit e.g. 5 MB and timeout).
   - Save the image to `data/covers/` and store local paths (e.g. `/api/covers/<id>-cover.jpg`) in `GameMetadata` while keeping the original external URL as `remoteCoverUrl` fallback.
   - Serve cached images via `GET /api/covers/:file` with `Cache-Control: public, max-age=604800, immutable` and proper `Content-Type`.
@@ -82,7 +83,7 @@ Already implemented and working:
 
 > **Decision (2026-12-25): Engine abstraction.** Start with Archipelago's **official WebHost** (`WebHost.py`) as the companion container, because it already provides generation, room hosting, web trackers and a room console. All Node code talks to it through an `ArchipelagoEngine` interface (`generate()`, `getSeedStatus()`, `listRooms()`, `getRoom()`, `getTracker()`, `sendCommand()`, `listWorlds()`, `uploadWorld()`…) with a `WebHostEngine` implementation. A future `CustomSidecarEngine` (our own FastAPI helper wrapping `Generate.py` / `MultiServer.py` for full control: live stdin console, custom trackers, per-room settings) can then replace or sit beside it without touching UI/routes. The UI must only use our own `/api/rooms/*` routes, never call WebHost directly.
 
-> **Deployment target:** CasaOS behind **Cloudflare Tunnel** at `archipelago.maikyy.org`. Consequences:
+> **Deployment target:** Linux games server (Linux Mint / Cinnamon) running Docker Compose, exposed via **Cloudflare Tunnel** at `archipelago.maikyy.org`. Consequences:
 > - Trust proxy headers (`app.set('trust proxy', …)`), always `Secure` cookies, use `CF-Connecting-IP` for rate limiting login.
 > - The web UI goes through the tunnel; **Archipelago game connections are WebSockets on per-room ports** and need a spike: either (a) route via the tunnel on 443 (per-room hostnames or a path-based WS proxy in Node, clients connect with `wss://…:443`), or (b) port-forward a small game port range (e.g. `38281-38290`) on the router with a DNS-only (grey-cloud) record like `play.maikyy.org`. Option (b) is the most compatible with all AP clients.
 > - Optionally put **Cloudflare Access** in front of admin routes as defense in depth.
@@ -155,23 +156,24 @@ Already implemented and working:
 ## Nice-to-Have Backlog
 
 - **Subpath / reverse-proxy base path support:** Allow optional `BASE_PATH` env var (for hosting at `domain.com/archipelago/` via Caddy/Nginx/Traefik instead of a subdomain).
-- **Automated snapshot schedule:** Optional daily cron/interval in `server.ts` to snapshot the Google Sheet automatically and track changelog history over time.
+- **Automated snapshot schedule:** Optional daily cron/interval in the server to snapshot the Google Sheet automatically and track changelog history over time.
 - **Tools / Meta / Hint Games tab:** Parse the sheet's `"Tools, Meta Games, & Hint Games"` tab (`gid=857819707`) as a browseable section alongside Playable Worlds.
 - **Server-side Discord webhook:** Optional webhook URL in `.env` to post updates when new rooms spin up or newly added `Stable` worlds appear on the sheet.
-- **Pre-compile server in `package.json`:** Move `esbuild` output script into `"build:server"` so bare-metal Linux installs can run with `npm ci --omit=dev` just like Docker.
 - **Multi-user collection sharing:** Allow marking a custom collection as "Shared with Friends" once user accounts are added.
 
 ---
 
 ## Local Linux / Docker Reference
 
-- **Config:** Copy `.env.example` → `.env` and fill in `TWITCH_CLIENT_ID`, `TWITCH_CLIENT_SECRET`, and optional `PORT`.
-- **Start:** `docker compose up -d --build`
-- **Update:** `docker compose up -d --build` (preserves `archipelago_data` volume mounted at `/app/data`).
-- **Health check:** `GET /api/health` returns `{ ok, igdbConfigured, hasSnapshot, baselineDate }`.
+See **`DEPLOY.md`** for the full guide.
+
+- **Server folder:** `~/archipelago-library` containing `docker-compose.yml`, `.env`, `update.sh` (copied from `deploy/`) and `data/`.
+- **Start:** `docker compose up -d`
+- **Update:** `./update.sh` (pulls the newest `ghcr.io/maiky93/archipelago-library:latest`, recreates the container, keeps `./data`).
+- **Health check:** `GET /api/health` returns `{ ok, version, igdbConfigured, hasSnapshot, baselineDate }`.
 - **Important files to keep backed up:**
   - `.env`
-  - `/app/data/catalog-history.json` (snapshot history)
-  - `/app/data/metadata-cache.json` (cover metadata cache)
-  - `/app/data/covers/` (once local cover caching is implemented)
+  - `data/catalog-history.json` (snapshot history)
+  - `data/metadata-cache.json` (cover metadata cache)
+  - `data/covers/` (once local cover caching is implemented)
   - Future user DB & `ap-data/` volumes

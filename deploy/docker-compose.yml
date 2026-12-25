@@ -1,0 +1,43 @@
+# Production compose file for the Linux games server.
+#
+# First install (see DEPLOY.md):
+#   mkdir -p ~/archipelago-library && cd ~/archipelago-library
+#   # copy this file + .env.example (as .env) + update.sh here
+#   docker compose up -d
+#
+# Update to the newest published image:
+#   ./update.sh        (or: docker compose pull && docker compose up -d)
+name: archipelago-library
+
+services:
+  archipelago-library:
+    image: ghcr.io/${GHCR_OWNER:-maiky93}/archipelago-library:${IMAGE_TAG:-latest}
+    container_name: archipelago-library
+    restart: unless-stopped
+    ports:
+      # LAN access, e.g. http://<server-ip>:3000. Internet access goes via the tunnel.
+      - "${HOST_PORT:-3000}:3000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      TZ: ${TZ:-Europe/Amsterdam}
+    volumes:
+      - ./data:/app/data
+
+  # Cloudflare Tunnel → https://archipelago.maikyy.org
+  # Enabled by setting COMPOSE_PROFILES=tunnel and CLOUDFLARE_TUNNEL_TOKEN in .env.
+  # In the Cloudflare dashboard, point the public hostname to:
+  #   http://archipelago-library:3000
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: archipelago-cloudflared
+    profiles: [tunnel]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      - archipelago-library
